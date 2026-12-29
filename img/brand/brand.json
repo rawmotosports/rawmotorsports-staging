@@ -1,0 +1,50 @@
+{
+ "raw-motorsports-logo-dark.png": {
+  "w": 839,
+  "h": 416,
+  "widths": [
+   200,
+   360
+  ]
+ },
+ "raw-motorsports-logo.png": {
+  "w": 839,
+  "h": 416,
+  "widths": [
+   200,
+   360
+  ]
+ },
+ "war-logo.png": {
+  "w": 1200,
+  "h": 447,
+  "widths": [
+   480,
+   760
+  ]
+ },
+ "war-logo-dark.png": {
+  "w": 1200,
+  "h": 447,
+  "widths": [
+   480,
+   760
+  ]
+ },
+ "trident-league-dark.png": {
+  "w": 2048,
+  "h": 2048,
+  "widths": [
+   240,
+   480
+  ]
+ },
+ "trident-league.png": {
+  "w": 2048,
+  "h": 2048,
+  "widths": [
+   240,
+   480
+  ]
+ }
+}
