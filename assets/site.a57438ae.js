@@ -6,7 +6,7 @@
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CFG=(()=>{try{return JSON.parse($('#cfg').textContent)}catch(_){return {}}})();
-const SITE=CFG.site||{}, EV=CFG.event||{}, STATIC=CFG.static!==false;
+const SITE=CFG.site||{}, EV=CFG.event||{};
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const BASE=new URL('../',(document.currentScript&&document.currentScript.src)||location.href);
 const inr=n=>'₹'+Number(n||0).toLocaleString('en-IN');
@@ -149,16 +149,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('.copy[data-copy]
 const cc=$('#copy-check');if(cc)cc.addEventListener('click',function(){copyText('First-time rally checklist\n'+$$('#checklist li').map(li=>'[ ] '+li.textContent.trim()).join('\n'),this);});
 const fc=$('#f-copy');if(fc)fc.addEventListener('click',function(){copyText($('#f-text').textContent,this);});
 
-async function api(url,opts){const r=await fetch(url,Object.assign({headers:{'Accept':'application/json'}},opts||{}));let body={};try{body=await r.json();}catch(_){}if(!r.ok){const e=new Error(body.error||('Request failed ('+r.status+')'));e.status=r.status;throw e;}return body;}
 
-/* ---- contact form: prepares a WhatsApp / email message on the static site,
-        posts to /api/enquiries when the full server is running ---- */
+/* ---- contact form: prepares a WhatsApp / email message (the site has no server; nothing is sent from here) ---- */
 const cf=$('#cf');
 if(cf){
   const topic=$('#f-topic'),exL=$('#f-extra-l'),ex=$('#f-extra');
   const EXTRA={updates:['Car','e.g. Suzuki Jimny'],member:['Rally experience','e.g. navigated two TSD rallies'],volunteer:['Any rally experience?','e.g. first time'],sponsor:['Company','e.g. your brand'],media:['Publication or channel','e.g. newspaper, YouTube'],other:['Subject','What it is about']};
   const KEY={updates:'Car',member:'Experience',volunteer:'Experience',sponsor:'Company',media:'Outlet',other:'Subject'};
-  const INTENT={updates:'get updates on the 9th Wild Adventure Rally. Please send the Supplementary Regulations and entry form when they are issued.',member:'ask about RAW membership.',volunteer:'volunteer as a marshal or official at the next RAW event.',sponsor:'talk about partnering with RAW. Please send the sponsor deck.',media:'cover the Wild Adventure Rally as media. Please send the press kit.',other:'ask the RAW team something.'};
+  const INTENT={updates:'get updates on the 9th Wild Adventure Rally. Please send the Supplementary Regulations and the entry link when they are issued.',member:'ask about RAW membership.',volunteer:'volunteer as a marshal or official at the next RAW event.',sponsor:'talk about partnering with RAW. Please send the sponsor deck.',media:'cover the Wild Adventure Rally as media. Please send the press kit.',other:'ask the RAW team something.'};
   const SEC=[SITE.whatsapp||'919471357555','the RAW helpline on +91 94713 57555'];
   const MAILTO={updates:SITE.email_entries,member:SITE.email_admin||SITE.email_info,volunteer:SITE.email_events||SITE.email_info,other:SITE.email_info,sponsor:SITE.email_partners,media:SITE.email_partners};
   const mailFor=t=>MAILTO[t]||SITE.email||'flagin@rawmotorsports.in';
@@ -175,12 +173,6 @@ if(cf){
     const lines=['Hello RAW team,','','I’d like to '+(INTENT[t]||INTENT.other),'','Name: '+name.value.trim(),'Phone: '+phone.value.trim()];
     if(city)lines.push('City: '+city);if(x)lines.push((KEY[t]||'Note')+': '+x);if(msg){lines.push('');lines.push(msg);}
     const text=lines.join('\n');
-    if(!STATIC){btn.disabled=true;btn.textContent='Sending…';
-      try{await api('/api/enquiries',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({type:t,name:name.value,phone:phone.value,email:$('#f-email').value,city,extra:x,message:msg,website:$('#f-web').value})});
-        $('#f-out-h').textContent='Thank you, '+name.value.trim().split(' ')[0]+'. Your message has reached the RAW team.';$('#f-text').textContent=text;$('#f-to').textContent='We usually reply within two working days. For anything urgent, call '+SEC[1]+'.';
-        $('#f-wa').href='https://wa.me/'+SEC[0]+'?text='+encodeURIComponent(text);$('#f-mail').href=mailHref(t,text);out.hidden=false;out.focus();return;}
-      catch(ex2){if(ex2.status&&ex2.status<500){err.textContent=ex2.message;err.hidden=false;return;}}
-      finally{btn.disabled=false;btn.textContent='Prepare message';}}
     /* static site: nothing has been sent yet, and the wording says so */
     $('#f-out-h').textContent='Your message is ready to send';$('#f-text').textContent=text;
     $('#f-wa').href='https://wa.me/'+SEC[0]+'?text='+encodeURIComponent(text);$('#f-mail').href=mailHref(t,text);
@@ -189,47 +181,7 @@ if(cf){
   });
 }
 
-/* ---- entry status ---- */
-const sf=$('#sf');
-if(sf)sf.addEventListener('submit',async e=>{
-  e.preventDefault();const err=$('#sf-err'),out=$('#sf-out');err.hidden=true;out.hidden=true;
-  const ref=$('#s-ref').value.trim(),ph=$('#s-ph').value.trim();
-  if(!ref||!ph){err.textContent='Enter your entry reference and the driver’s mobile number.';err.hidden=false;return;}
-  if(STATIC){out.innerHTML='<b>Online status checks open with online entries</b><p class="small">Entries for the 9th Wild Adventure Rally open on 10 February 2027 (provisional). Until then, call the RAW helpline on <a href="tel:+919471357555">+91 94713 57555</a> or message it on <a href="https://wa.me/919471357555">WhatsApp</a>, quoting your reference.</p>';out.hidden=false;return;}
-  try{const r=await api('/api/entries/status?ref='+encodeURIComponent(ref)+'&phone='+encodeURIComponent(ph));
-    out.innerHTML=`<b>${esc(r.event)}</b><table class="sum"><tr><td>Reference</td><td>${esc(r.ref)}</td></tr><tr><td>Entry status</td><td>${esc(r.status)}</td></tr><tr><td>Payment</td><td>${esc(r.payment_status)} · ${inr(r.amount)}</td></tr><tr><td>Submitted</td><td>${esc(new Date(r.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}))}</td></tr></table>`;out.hidden=false;}
-  catch(ex){err.textContent=ex.message;err.hidden=false;}
-});
-
-/* ---- online entry (only when entries are open AND the full server is running) ---- */
-(function(){
-  const form=$('#ef');if(!form||!EV.reg_open||STATIC)return;
-  $('#reg-closed').hidden=true;form.hidden=false;
-  const steps=$$('fieldset[data-step]',form),prog=$$('#ef-prog li'),err=$('#ef-err');let step=0;
-  const fees=EV.fees||[],cats=EV.categories||{league:[],open:[]};
-  $('#ef-types').innerHTML=fees.map((f,i)=>`<label class="opt-card"><input type="radio" name="entry_type" value="${esc(f.code)}"${i===0?' checked':''}><b>${esc(f.label)}</b><span>${inr(f.amount)}</span></label>`).join('');
-  $('#ef-extra-fee').textContent=inr(EV.extra_category_fee||0);$('#ef-terms').textContent=EV.terms||'';
-  $('#ef-docs').innerHTML=(EV.docs||[]).map(d=>`<div class="field"><label for="doc-${esc(d.code)}">${esc(d.label)}${d.required?' <span class="req">*</span>':''}</label><input id="doc-${esc(d.code)}" type="file" name="${esc(d.code)}" accept="image/jpeg,image/png,application/pdf"${d.required?' required':''}></div>`).join('');
-  const type=()=>{const c=form.querySelector('input[name=entry_type]:checked');return c?c.value:'';};
-  function amount(){const f=fees.find(x=>x.code===type());let a=f?f.amount:0;const n=form.querySelectorAll('input[name=extra_categories]:checked').length;a+=n*(EV.extra_category_fee||0);return {a,n,f};}
-  function total(){$('#ef-total').textContent=inr(amount().a);}
-  function syncCats(){const t=type(),L=t==='league'||t==='league_open',O=t==='open'||t==='league_open';
-    const opts=[...(L?cats.league.map(c=>['League · '+c,'League: '+c]):[]),...(O?cats.open.map(c=>['Open · '+c,'Open: '+c]):[])];
-    const sel=$('#ef-cat'),cur=sel.value;sel.innerHTML='<option value="">Choose</option>'+opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');if(opts.some(o=>o[0]===cur))sel.value=cur;
-    $('#ef-extra-wrap').hidden=!L;$('#ef-extra').innerHTML=L?cats.league.map(c=>`<label><input type="checkbox" name="extra_categories" value="${esc(c)}"> ${esc(c)}</label>`).join(''):'';total();}
-  form.addEventListener('change',e=>{if(e.target.name==='entry_type')syncCats();else total();});syncCats();
-  function summary(){const {a,n,f}=amount();const fd=new FormData(form);const rows=[['Event',EV.name],['Entry',f?f.label:''],['Category',fd.get('category')],['Driver',fd.get('driver_name')],['Navigator',fd.get('nav_name')],['Car',[fd.get('vehicle_make'),fd.get('vehicle_model'),fd.get('vehicle_reg')].filter(Boolean).join(' · ')]];
-    let h=rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1]||'')}</td></tr>`).join('');h+=`<tr><td>${esc(f?f.label:'Entry')}</td><td>${inr(f?f.amount:0)}</td></tr>`;if(n)h+=`<tr><td>Extra League categories × ${n}</td><td>${inr(n*(EV.extra_category_fee||0))}</td></tr>`;h+=`<tr><td><b>Total</b></td><td><b>${inr(a)}</b></td></tr>`;$('#ef-sum').innerHTML=h;}
-  function show(i){step=i;steps.forEach((f,j)=>{f.hidden=j!==i;});prog.forEach((p,j)=>{p.classList.toggle('done',j<i);if(j===i)p.setAttribute('aria-current','step');else p.removeAttribute('aria-current');});$('#ef-back').hidden=i===0;$('#ef-next').hidden=i===steps.length-1;$('#ef-submit').hidden=i!==steps.length-1;err.hidden=true;if(i===steps.length-1)summary();form.scrollIntoView({block:'start'});}
-  function check(i){const bad=[...steps[i].querySelectorAll('input,select')].filter(el=>!el.checkValidity());if(i===0&&!$('#ef-cat').value)bad.unshift($('#ef-cat'));
-    if(bad.length){const lab=form.querySelector(`label[for="${bad[0].id}"]`);err.textContent='Please complete: '+(lab?lab.textContent.replace('*','').trim():'the highlighted field')+'.';err.hidden=false;bad[0].focus();return false;}return true;}
-  $('#ef-next').addEventListener('click',()=>{if(check(step))show(step+1);});$('#ef-back').addEventListener('click',()=>show(step-1));
-  function loadRzp(){return new Promise((ok,no)=>{if(window.Razorpay)return ok();const sc=document.createElement('script');sc.src='https://checkout.razorpay.com/v1/checkout.js';sc.onload=ok;sc.onerror=()=>no(new Error('Could not load the payment window. Your entry is saved; pay later from Check your entry.'));document.head.appendChild(sc);});}
-  async function payOnline(res){await loadRzp();return new Promise(resolve=>{const p=res.payment;const rz=new window.Razorpay({key:p.key,order_id:p.order_id,amount:p.amount,currency:'INR',name:'RAW Motorsports',description:EV.name+' entry '+res.ref,prefill:p.prefill||{},theme:{color:'#D90012'},
-    handler:async r=>{try{await api('/api/payments/verify',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({ref:res.ref,razorpay_order_id:r.razorpay_order_id,razorpay_payment_id:r.razorpay_payment_id,razorpay_signature:r.razorpay_signature})});done(res,true);}catch(_){done(res,false,true);}resolve();},modal:{ondismiss:()=>{done(res,false);resolve();}}});rz.open();});}
-  function done(res,paid,vf){form.hidden=true;const o=$('#ef-done');o.innerHTML=`<h3>Application received</h3><p>Your entry reference is <b class="mono">${esc(res.ref)}</b>. Keep it safe; we have also emailed it to you.</p><table class="sum"><tr><td>Entry fee</td><td>${inr(res.amount)}</td></tr><tr><td>Payment</td><td>${paid?'Received':vf?'Being confirmed':'Pending'}</td></tr><tr><td>Entry status</td><td>Under review</td></tr></table><p class="small">${paid?'Payment received is not the same as entry accepted: the organisers will check your documents and confirm acceptance by email.':esc(res.payment_note||SITE.payment_note||'Our team will contact you about payment.')}</p><div class="btns"><a class="btn btn-o" href="#login">Check your entry</a></div>`;o.hidden=false;o.focus();}
-  form.addEventListener('submit',async e=>{e.preventDefault();if(!check(step))return;if(!$('#ef-consent').checked){err.textContent='Please accept the declaration to submit.';err.hidden=false;return;}
-    const btn=$('#ef-submit');btn.disabled=true;btn.textContent='Submitting…';const fd=new FormData(form);fd.append('event',EV.slug);
-    try{const res=await api('/api/entries',{method:'POST',body:fd});if(res.payment&&res.payment.mode==='razorpay')await payOnline(res);else done(res,false);}catch(ex){err.textContent=ex.message||'Something went wrong. Please try again.';err.hidden=false;}finally{btn.disabled=false;btn.textContent='Submit entry';}});
-})();
+/* Entry status and online entry were removed on 31 Dec 2026 (security audit): for 2027, entries,
+   payment and entry status are on Eagle Eye (DEC-037). The old code is in the git history and the
+   Drive source copies, for a later year with a real server. */
 })();
